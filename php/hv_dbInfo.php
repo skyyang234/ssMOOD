@@ -51,6 +51,13 @@ if ($result->num_rows > 0) {
     $results['spatialNum'] = 0;
 }
 
+// 首页空间转录组细胞数：论文口径（TASKS A-7 / D-4）。
+// 全部空间转录组 = 小鼠 Stereo-seq 3,022,775（Table S1 口径）+ 人脑 Stereo-seq 828,475 = 3,850,250。
+// 说明：库内有坐标的细胞 = COUNT(spatial_cells) = 5,506,379（含 165 万个论文 QC 剔除的 bins）；
+// 与单细胞卡片（619,193 = 278,988 + 340,205）合计 4,469,443 ≈ 论文摘要 4.47 million。
+// 如需恢复网站实际库容口径，改回上面的 COUNT(*) 即可。
+$results['spatialNum'] = 3850250;
+
 // 关闭连接
 $conn->close();
 

@@ -16,7 +16,7 @@
               <div class="information-left">
                 <h1>{{ $t('scd2') }}</h1>
 
-                <p><span class="bold-black">{{ $t('scd3') }}</span>: {{ dataset.dataset_id }}</p>
+                <p><span class="bold-black">{{ $t('scd3') }}</span>: {{ dataset.display_name || dataset.dataset_id }}</p>
                 <p><span class="bold-black">{{ $t('scd4') }}</span>: {{ dataset.species }}</p>
                 <p><span class="bold-black">{{ $t('scd5') }}</span>: {{ dataset.area }}</p>
                 <p><span class="bold-black">{{ $t('scd6') }}</span>: {{ dataset.conditions }}</p>
@@ -588,7 +588,8 @@ import BackToTop from './general/BackToTop.vue';
 import NavigationBar from './general/NavigationBar.vue';
 import config from '@/config';
 //----------以上为一个ssmood页面需要的最基础的东西--------------
-import colorMap from './color_map.js';
+// F-5：人脑 snRNA 46 亚型论文配色与排序（含小鼠 fallback 配色）
+import { resolveIsHumanSnrna, sortSnrnaLabels, buildSnrnaColors } from '@/utils/scColors.js';
 import { QuestionFilled } from '@element-plus/icons-vue'
 
 
@@ -837,23 +838,11 @@ onMounted(() => {
         labelMap.set(label, index);
       });
 
-      clusterLabels.sort((a, b) => {
-        const partsA = a.match(/\d+/);
-        const partsB = b.match(/\d+/);
-        if (partsA && partsB) {
-          // 如果两个字符串都包含数字，则按数字排序
-          return parseInt(partsA[0], 10) - parseInt(partsB[0], 10);
-        } else if (partsA) {
-          // 如果只有 a 包含数字，则 a 排在 b 前面
-          return -1;
-        } else if (partsB) {
-          // 如果只有 b 包含数字，则 b 排在 a 前面
-          return 1;
-        } else {
-          // 如果两个字符串都不包含数字，则按字母顺序排序
-          return a.localeCompare(b);
-        }
-      });
+      // F-5：人脑 snRNA 用论文 46 亚型配色与顺序；小鼠沿用原配色
+      const isHumanSnrna = resolveIsHumanSnrna(clusterLabels, dataset.value.species);
+      const sortedClusterLabels = sortSnrnaLabels(clusterLabels, isHumanSnrna);
+      clusterLabels.length = 0;
+      clusterLabels.push(...sortedClusterLabels);
       global_clusterLabels.value = [...clusterLabels];
       visibleLabels.value = [...clusterLabels];
       //console.log(clusterLabels);
@@ -863,10 +852,7 @@ onMounted(() => {
       const clusterLabelsData = umapData.value.map(d => d.c);
 
 
-      colors.value = clusterLabels.reduce((acc, label) => {
-        acc[label] = colorMap[label] || 'rgb(128,128,128)'; // 如果没有找到对应的颜色，则使用默认颜色 #000
-        return acc;
-      }, {});
+      colors.value = buildSnrnaColors(clusterLabels, isHumanSnrna);
       //console.log(colors);
       const traces = clusterLabels.map((label) => {
         const x = umap1.filter((_, i) => clusterLabelsData[i] === label);

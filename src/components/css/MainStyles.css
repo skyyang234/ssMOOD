@@ -26,8 +26,8 @@ body {
 
 main {
   margin-top: var(--ss-nav-h, 56px); /* 使内容不会被导航栏遮挡，值与 header 高度匹配 */
-  height: calc(100vh - var(--ss-nav-h, 56px));
-  overflow-y: auto; 
+  min-height: calc(100vh - var(--ss-nav-h, 56px)); /* 至少占满视口余量，内容更长时自然撑开，
+                                                      由窗口整体滚动，全局页脚(SsFooter)始终排在页面末尾 */
 }
 
 .page-section {

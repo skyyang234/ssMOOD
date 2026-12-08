@@ -49,42 +49,27 @@
             <div class="mod-cta"><span>{{ $t('browse_hub_st_tech') }}</span><span>{{ $t('browse_hub_browse') }} →</span></div>
           </router-link>
 
-        </div>
+          <!-- 空间结构域概览（E 块：78 个 domain，对应论文 Figure 1C / Table S1） -->
+          <router-link to="/browse/SpatialDomains" class="modality domains">
+            <div class="mod-icon domains">
+              <svg viewBox="0 0 28 28" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M3 6 h8 v8 h-8 z" fill="rgba(0,0,0,0.08)"/>
+                <path d="M11 6 h9 v5 h-9 z"/>
+                <path d="M20 6 h5 v10 h-5 z" fill="rgba(0,0,0,0.08)"/>
+                <path d="M3 14 h6 v6 h-6 z"/>
+                <path d="M9 11 h11 v11 h-11 z" fill="rgba(0,0,0,0.08)"/>
+                <path d="M3 20 h11 v5 h-11 z"/>
+              </svg>
+            </div>
+            <div class="mod-name">{{ $t('browse_hub_domains_title') }} <span class="mod-short">Domain</span></div>
+            <div class="mod-desc">{{ $t('browse_hub_domains_desc') }}</div>
+            <div class="mod-stats">
+              <div><div class="mod-stat-n">78</div><div class="mod-stat-l">{{ $t('browse_hub_domains_count') }}</div></div>
+              <div><div class="mod-stat-n">5</div><div class="mod-stat-l">{{ $t('browse_hub_domains_sections') }}</div></div>
+            </div>
+            <div class="mod-cta"><span>{{ $t('browse_hub_browse') }} →</span></div>
+          </router-link>
 
-        <!-- 未来模态 + Roadmap -->
-        <div style="margin-top:44px;margin-bottom:12px;display:flex;align-items:center;gap:12px">
-          <h3 style="font-size:12px;color:var(--ss-text-3);text-transform:uppercase;letter-spacing:.12em;font-weight:600;margin:0">{{ $t('browse_hub_coming_next') }}</h3>
-          <div style="flex:1;height:1px;background:var(--ss-border)"></div>
-        </div>
-
-        <div class="fmodality-grid">
-          <div class="fmodality">
-            <div class="fmodality-icon" style="background:rgba(74,127,193,.12);color:#4a7fc1">
-              <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="10" height="4" rx="1"/><rect x="3" y="9" width="10" height="4" rx="1"/><path d="M6 5 H6.01 M6 11 H6.01 M10 5 H11 M10 11 H11" stroke-linecap="round"/></svg>
-            </div>
-            <div>
-              <div class="fmodality-name">{{ $t('browse_hub_female_title') }}</div>
-              <div class="fmodality-when">{{ $t('browse_hub_female_when') }}</div>
-            </div>
-          </div>
-          <div class="fmodality">
-            <div class="fmodality-icon" style="background:rgba(90,171,138,.12);color:#3a8a72">
-              <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="8" cy="12" r="2"/><path d="M5.6 5.4 L7.1 10.1 M10.4 5.4 L8.9 10.1 M6 4 H10"/></svg>
-            </div>
-            <div>
-              <div class="fmodality-name">{{ $t('browse_hub_multiome_title') }}</div>
-              <div class="fmodality-when">{{ $t('browse_hub_multiome_when') }}</div>
-            </div>
-          </div>
-          <div class="fmodality">
-            <div class="fmodality-icon" style="background:rgba(102,82,168,.12);color:#6652a8">
-              <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4 H13 M3 8 H13 M3 12 H9" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8"/><path d="M13.4 13.4 L15 15" stroke-linecap="round"/></svg>
-            </div>
-            <div>
-              <div class="fmodality-name">{{ $t('browse_hub_methylation_title') }}</div>
-              <div class="fmodality-when">{{ $t('browse_hub_methylation_when') }}</div>
-            </div>
-          </div>
         </div>
 
         <!-- Roadmap -->
@@ -156,8 +141,7 @@ onMounted(async () => {
 /* ── Modality Cards ── */
 .modality-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 400px));
-  justify-content: center;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 14px;
 }
@@ -191,6 +175,11 @@ onMounted(async () => {
 }
 .modality.sc::before { background: linear-gradient(90deg, var(--ss-primary), #7a96c8); }
 .modality.st::before { background: linear-gradient(90deg, #3a8a72, #5eae93); }
+.modality.domains::before { background: linear-gradient(90deg, #8a5a2a, #b28448); }
+.modality.domains .mod-icon {
+  background: rgba(138, 90, 42, 0.1);
+  color: #8a5a2a;
+}
 .modality.atac::before { background: linear-gradient(90deg, #6652a8, #8a72c8); }
 
 /* Coming soon */
@@ -291,45 +280,6 @@ onMounted(async () => {
   border-top: 1px solid var(--ss-border-soft);
 }
 
-/* ── Future Modalities ── */
-.fmodality-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 320px));
-  justify-content: center;
-  gap: 14px;
-  margin-bottom: 32px;
-}
-.fmodality {
-  background: var(--ss-bg);
-  border: 1px dashed var(--ss-border);
-  border-radius: 10px;
-  padding: 14px 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.fmodality-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  opacity: 0.7;
-}
-.fmodality-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ss-text-2);
-}
-.fmodality-when {
-  font-family: var(--ss-mono);
-  font-size: 10.5px;
-  color: var(--ss-text-3);
-  margin-top: 2px;
-}
-
 /* ── Roadmap ── */
 .roadmap {
   background: linear-gradient(135deg, var(--ss-navy), #1e3458);
@@ -391,13 +341,11 @@ onMounted(async () => {
 }
 
 @media (max-width: 900px) {
-  .modality-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fmodality-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modality-grid { grid-template-columns: minmax(0, 1fr); }
   .roadmap { grid-template-columns: 1fr; text-align: center; }
   .roadmap-btn { justify-self: center; }
 }
 @media (max-width: 600px) {
-  .modality-grid { grid-template-columns: minmax(0, 420px); }
-  .fmodality-grid { grid-template-columns: minmax(0, 320px); }
+  .modality-grid { grid-template-columns: minmax(0, 420px); justify-content: center; }
 }
 </style>

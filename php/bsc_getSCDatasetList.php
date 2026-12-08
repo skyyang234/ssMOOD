@@ -9,7 +9,21 @@ if ($conn->connect_error) {
 }
 
 // SQL 查询
-$sql = "SELECT dataset_id, species, age, sex, conditions, area, cells, way, scorst FROM datasets WHERE scorst = 'sc'";
+// display_name：优先读 datasets.display_name（人工覆盖列），为空时按 {性别}_{脑区}_{条件}_rep{组内序号} 拼接
+// cells：优先读 cells_paper（论文口径），无则回退 cells
+// 注意：v1 库无 project_id 字段，用 scorst+species 分区等价于 v2 的 project 维度
+$sql = "SELECT dataset_id, species, age, sex, conditions, area,
+COALESCE(cells_paper, cells) AS cells, way, scorst,
+COALESCE(
+    NULLIF(display_name, ''),
+    CONCAT(
+        CASE sex WHEN 'female' THEN 'F' WHEN 'male' THEN 'M' ELSE UPPER(LEFT(COALESCE(sex,'NA'),1)) END,
+        '_', COALESCE(area,'NA'),
+        '_', COALESCE(conditions,'NA'),
+        '_rep', ROW_NUMBER() OVER (PARTITION BY scorst, species, area, sex, conditions ORDER BY dataset_id)
+    )
+) AS display_name
+FROM datasets WHERE scorst = 'sc'";
 
 // 执行查询
 $result = $conn->query($sql);

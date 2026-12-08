@@ -3,7 +3,8 @@ import NProgress from 'nprogress'; // 引入 NProgress
 import 'nprogress/nprogress.css';  // 引入 NProgress 样式
 
 import HomeView from '../components/HomeView.vue';
-import AnalyzePage from '../components/AnalyzePage.vue';
+// Analyze 页（webR 工作流 + AI 对话框）暂时下线，恢复时取消下面两处注释即可
+//import AnalyzePage from '../components/AnalyzePage.vue';
 import BrowseHub from '../components/BrowseHub.vue';
 import AboutPage from '../components/AboutPage.vue';
 
@@ -13,9 +14,10 @@ import SingleCellPage from '../components/SingleCellPage.vue';
 
 import studySingleCellPage from '../components/studySingleCellPage.vue'; 
 
-import STList from '../components/STList.vue'; 
-import STPage from '../components/STPage.vue'; 
-import studySTPage from '../components/studySTPage.vue'; 
+import STList from '../components/STList.vue';
+import STPage from '../components/STPage.vue';
+import studySTPage from '../components/studySTPage.vue';
+import SpatialDomainTable from '../components/SpatialDomainTable.vue';
 
 //import SearchPage from '../components/SearchPage.vue'; 
 import DownloadPage from '../components/DownloadPage.vue'; 
@@ -29,7 +31,8 @@ const routes = [
   { path: '/', name: 'Home', component: HomeView, meta: { requiresLoading: true } },
   { path: '/browse', name: 'BrowseHub', component: BrowseHub, meta: { requiresLoading: true } },
   { path: '/about', name: 'About', component: AboutPage, meta: { requiresLoading: true } },
-  { path: '/analyze', name: 'Analyze', component: AnalyzePage, meta: { requiresLoading: true } },
+  //{ path: '/analyze', name: 'Analyze', component: AnalyzePage, meta: { requiresLoading: true } },
+  { path: '/browse/SpatialDomains', name: 'SpatialDomains', component: SpatialDomainTable, meta: { requiresLoading: true } },
   { path: '/browse/SingleCell', name: 'SingleCellList', component: SingleCellList, meta: { requiresLoading: true } },
   { path: '/browse/SpatialTranscriptome', name: 'SpatialTranscriptomeList', component: STList, meta: { requiresLoading: true } },
   //{ path: '/search', name: 'Search', component: SearchPage, meta: { requiresLoading: true } },

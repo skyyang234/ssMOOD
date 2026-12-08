@@ -16,12 +16,15 @@
               <div class="information-left">
                 <h1>{{ $t('std2') }}</h1>
 
-                <p><span class="bold-black">{{ $t('std3') }}</span>: {{ dataset.dataset_id }}</p>
+                <p><span class="bold-black">{{ $t('std3') }}</span>: {{ dataset.display_name || dataset.dataset_id }}</p>
                 <p><span class="bold-black">{{ $t('std4') }}</span>: {{ dataset.species }}</p>
-                <p><span class="bold-black">{{ $t('std5') }}</span>: {{ dataset.area }}</p>
-                <p><span class="bold-black">{{ $t('std6') }}</span>: {{ dataset.conditions }}</p>
+                <p><span class="bold-black">{{ $t('std5') }}</span>: {{ regionDisplay(dataset.area) }}</p>
+                <p><span class="bold-black">{{ $t('std6') }}</span>: {{ conditionDisplay(dataset.species, dataset.conditions) }}</p>
                 <p><span class="bold-black">{{ $t('std7') }}</span>: {{ dataset.sex }}</p>
                 <p><span class="bold-black">{{ $t('std8') }}</span>: {{ dataset.age }}</p>
+                <!-- A-5：人脑切片供体编号（BA12_S 与 BA46_S 来自同两位 MDD 供体 huCDepr1/2） -->
+                <p v-if="dataset.donor"><span class="bold-black">{{ $t('std_donor') }}</span>: {{ dataset.donor }}</p>
+                <p v-if="showDonorNote" class="donor-note">{{ $t('std_donor_note') }}</p>
                 <h2>{{ $t('scd9') }}</h2>
 
                 <p><span class="bold-black">{{ $t('scd10') }}</span>: {{
@@ -61,10 +64,27 @@
             <div class="information-content">
               <div class="information-left">
                 <h1>{{ $t('std17') }}</h1>
-                <div class="marker-size-controller">
-                  <span class="label">{{ $t('std16') }}:</span>
-                  <el-input-number v-model="markerSize1" :min="1" :max="100" :step="1" size="small" controls-position=""
-                    @change="updateUmap1" />
+                <!-- B-3 / C-3：Color by 注释轴切换 -->
+                <div class="annotation-bar">
+                  <span class="label">{{ $t('std_color_by') }}:</span>
+                  <el-radio-group v-model="annotationMode" size="small">
+                    <el-radio-button v-for="opt in annotationOptions" :key="opt.value" :value="opt.value">
+                      {{ $t(opt.key) }}
+                    </el-radio-button>
+                  </el-radio-group>
+                  <el-checkbox v-if="annotationMode === 'domain'" v-model="qcVisible" size="small" class="qc-toggle">
+                    {{ $t('std_show_qc') }}
+                  </el-checkbox>
+                  <div class="marker-size-controller">
+                    <span class="label">{{ $t('std16') }}:</span>
+                    <el-input-number v-model="markerSize1" :min="1" :max="100" :step="1" size="small" controls-position=""
+                      @change="updateUmap1" />
+                  </div>
+                </div>
+                <!-- E 块跳转高亮提示 -->
+                <div v-if="highlightDomain" class="highlight-tip">
+                  <span>{{ $t('std_highlight') }}: <strong>{{ highlightDomain }}</strong></span>
+                  <el-button link size="small" @click="clearHighlight">{{ $t('std_clear') }}</el-button>
                 </div>
                 <!-- coord_chart的容器 -->
                 <div style="position: relative; width: 100%; aspect-ratio: 1 / 1;">
@@ -111,6 +131,11 @@
                   </div>
                 </div>
               </div>
+            </div>
+            <!-- B-5（可选）：domain 模式下各空间结构域的平均表达，整行居中展示 -->
+            <div v-if="annotationMode === 'domain' && hasDomainMeanData" class="domain-mean-box">
+              <h2>{{ $t('domain_mean_title') }}</h2>
+              <div id="domain_mean_chart" style="width: 100%; min-height: 240px;"></div>
             </div>
             <div class="information-second">
               <!-- 🔔自定义图例，官方图例会影响图的比例 -->
@@ -578,7 +603,13 @@ import BackToTop from './general/BackToTop.vue';
 import NavigationBar from './general/NavigationBar.vue';
 import config from '@/config';
 //----------以上为一个ssmood页面需要的最基础的东西--------------
-import colorMap from './color_map.js';
+// ST 注释轴共享逻辑（论文配色、图例排序、A-3/A-4 显示映射）
+import {
+  QC_GREY, QC_LABELS,
+  domainFullNameMap, annotationOptionsFor, defaultAnnotationFor,
+  sortAnnotationLabels, buildAnnotationColors,
+  conditionDisplay, regionDisplay,
+} from '@/utils/annotation.js';
 const route = useRoute();
 
 //------------------------------------------------------
@@ -586,6 +617,7 @@ const route = useRoute();
 //------------------------------------------------------
 const dataset = ref({
   dataset_id: '',
+  display_name: '',
   species: '',
   area: '',
   condition: '',
@@ -624,6 +656,13 @@ onMounted(() => {
       }
 
       //console.log(dataset.value); // 打印更新后的 dataset
+
+      // 物种决定 Color by 选项与默认注释轴（人脑默认 v9，小鼠默认细胞类型）；支持 ?annotation= 直达
+      datasetSpecies.value = String(dataset.value.species || '').toLowerCase();
+      const fromQuery = String(route.query.annotation || '');
+      const validQuery = annotationOptions.value.some(o => o.value === fromQuery);
+      annotationMode.value = validQuery ? fromQuery : defaultAnnotationFor(isHuman.value);
+      loadCoordinate(annotationMode.value);
     })
     .catch(error => {
       console.error('Error fetching dataset details:', error);
@@ -643,15 +682,33 @@ const checkAllFlag = ref(true)
 
 const coord_chartLoading = ref(true)
 
+// ---- Color by 注释轴（B-3 / C-3）----
+// 小鼠: celltype(默认) | domain；人脑: celltype_v9(默认) | class_v9 | layer | celltype(旧版 previous)
+const annotationMode = ref('celltype')
+const annotationLoading = ref(false)
+const datasetSpecies = ref('')
+const qcVisible = ref(false) // domain 模式下 NA / QC 图例默认隐藏，可打开
+const highlightDomain = ref(String(route.query.highlight || ''))
+const isHuman = computed(() => datasetSpecies.value === 'human')
+
+const annotationOptions = computed(() => annotationOptionsFor(isHuman.value));
+// A-5 注：BA12_S 与 BA46_S 来自同两位 MDD 供体
+const showDonorNote = computed(() => isHuman.value
+  && ['BA12', 'BA46'].includes(String(dataset.value.area || '').toUpperCase())
+  && /mdd|depr|s\b/i.test(String(dataset.value.conditions || '')));
+
 // 防止缩放同步循环的标志位
 const isSyncingZoom = ref(false)
 const isSelectZoom = ref(false)
 // 防止双击重置时的重复更新
 const isDoubleClickReset = ref(false)
+// 搜索基因期间屏蔽缩放联动，避免自动改勾选导致左图部分 domain 消失
+const suppressAutoSelect = ref(false)
 
 
 // 根据缩放范围自动选择可见的细胞类型
 const selectVisibleCellTypes = (xRange, yRange) => {
+  if (suppressAutoSelect.value) return;
   if (!xRange || !yRange || coordinate_data.value.length === 0) return;
   isSelectZoom.value = true;
   const [xMin, xMax] = xRange;
@@ -719,6 +776,60 @@ watch(visibleLabels, (val) => {
   }
 }, { flush: 'post' })
 
+// B-5（可选）：domain 模式下，搜索基因后展示各 spatial domain 的平均表达柱状图
+const hasDomainMeanData = ref(false)
+const renderDomainMeanChart = () => {
+  if (annotationMode.value !== 'domain' || !mergedGeneArray.value.length) {
+    hasDomainMeanData.value = false;
+    return;
+  }
+  const groups = new Map();
+  mergedGeneArray.value.forEach(it => {
+    const nc = parseFloat(it.nc);
+    if (!Number.isFinite(nc)) return;
+    const g = groups.get(it.c) || { sum: 0, n: 0 };
+    g.sum += nc; g.n += 1;
+    groups.set(it.c, g);
+  });
+  if (!groups.size) { hasDomainMeanData.value = false; return; }
+  const labels = [...groups.keys()]
+    .sort((a, b) => (groups.get(b).sum / groups.get(b).n) - (groups.get(a).sum / groups.get(a).n));
+  const values = labels.map(l => groups.get(l).sum / groups.get(l).n);
+  // 小数值按量级显示有效位数，避免 toFixed(2) 把 0.0002 之类都舍成 0.00
+  const fmtMean = v => {
+    if (!v) return '0';
+    const a = Math.abs(v);
+    if (a >= 1) return v.toFixed(2);
+    if (a >= 0.01) return v.toFixed(3);
+    if (a >= 0.001) return v.toFixed(4);
+    return v.toPrecision(2);
+  };
+  // 容器由 v-if="annotationMode === 'domain' && hasDomainMeanData" 控制：
+  // 先置位让 Vue 渲染出 div，等 DOM 更新后再绘图，否则 Plotly 找不到容器
+  hasDomainMeanData.value = true;
+  nextTick(() => {
+    if (annotationMode.value !== 'domain' || !document.getElementById('domain_mean_chart')) return;
+    Plotly.react('domain_mean_chart', [{
+      type: 'bar',
+      orientation: 'h',
+      y: labels,
+      x: values,
+      marker: { color: labels.map(l => colors.value[l] || QC_GREY) },
+      text: values.map(fmtMean),
+      textposition: 'outside',
+      cliponaxis: false,
+      hovertemplate: '%{y}<br>mean: %{x}<extra></extra>',
+    }], {
+      margin: { l: 300, r: 300, t: 10, b: 45 },
+      xaxis: { title: 'Mean expression', zeroline: true },
+      yaxis: { automargin: true, tickfont: { size: 8 } },
+      height: Math.max(240, labels.length * 26),
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(0,0,0,0)',
+    }, { responsive: true });
+  });
+};
+
 const updateGenePlot = () => {
   if (isSearchgene.value === true) {
     const filteredArray = mergedGeneArray.value.filter(item =>
@@ -747,8 +858,8 @@ const updateGenePlot = () => {
     const genelayout = {
       showlegend: false,
       autosize: true,
-      xaxis: { title: 'UMAP1' },
-      yaxis: { title: 'UMAP2', scaleanchor: "x" },
+      xaxis: { title: 'coords_X' },
+      yaxis: { title: 'coords_Y', scaleanchor: "x" },
     };
 
     Plotly.react('coord_chart_gene', traces, genelayout);
@@ -780,7 +891,9 @@ const updatePlot = () => {
       text,
       marker: {
         size: markerSize1.value,
-        color: colors.value[label]
+        color: colors.value[label],
+        // E 块跳转高亮：非高亮 domain 弱化
+        opacity: (highlightDomain.value && annotationMode.value === 'domain' && label !== highlightDomain.value) ? 0.12 : 1
       }
     }
   })
@@ -799,11 +912,14 @@ const updatePlot = () => {
 
 
 
-onMounted(() => {
+// 加载坐标（B-2 / C-2：annotation = celltype | domain | layer | celltype_v9 | class_v9，默认 celltype 保证旧页面不受影响）
+const loadCoordinate = (annotation) => {
   coord_chartLoading.value = true;
+  annotationLoading.value = true;
   const params = new URLSearchParams({
     id: route.params.id
   });
+  if (annotation && annotation !== 'celltype') params.set('annotation', annotation);
 
   fetch(`${config.apiUrl}std_getCoordinate.php?${params}`)
     .then(response => response.arrayBuffer())
@@ -815,45 +931,31 @@ onMounted(() => {
 
       coordinate_data.value = data.coordinate_data;
       const clusterLabels = data.cluster_labels;
-      const labelMap = new Map();
 
-      clusterLabels.forEach((label, index) => {
-        labelMap.set(label, index);
-      });
-
-      clusterLabels.sort((a, b) => {
-        const partsA = a.match(/\d+/);
-        const partsB = b.match(/\d+/);
-        if (partsA && partsB) {
-          // 如果两个字符串都包含数字，则按数字排序
-          return parseInt(partsA[0], 10) - parseInt(partsB[0], 10);
-        } else if (partsA) {
-          // 如果只有 a 包含数字，则 a 排在 b 前面
-          return -1;
-        } else if (partsB) {
-          // 如果只有 b 包含数字，则 b 排在 a 前面
-          return 1;
-        } else {
-          // 如果两个字符串都不包含数字，则按字母顺序排序
-          return a.localeCompare(b);
-        }
-      });
-      global_clusterLabels.value = clusterLabels;
-      visibleLabels.value = [...clusterLabels];
+      // 排序：论文固定顺序优先（domain/v9/class/layer），亚型走数字前缀
+      const sortedLabels = sortAnnotationLabels(clusterLabels, annotation);
+      global_clusterLabels.value = sortedLabels;
+      // domain 模式下 NA / QC 默认隐藏（可打开）
+      visibleLabels.value = (annotation === 'domain' && !qcVisible.value)
+        ? sortedLabels.filter(l => !QC_LABELS.has(l))
+        : [...sortedLabels];
       const umap1 = coordinate_data.value.map(d => parseFloat(d.x));
       const umap2 = coordinate_data.value.map(d => parseFloat(d.y));
       const cellIds = coordinate_data.value.map(d => d.i);
       const clusterLabelsData = coordinate_data.value.map(d => d.c);
 
-      colors.value = clusterLabels.reduce((acc, label) => {
-        acc[label] = colorMap[label] || 'rgb(128,128,128)'; // 如果没有找到对应的颜色，则使用默认颜色 #000
-        return acc;
-      }, {});
+      colors.value = buildAnnotationColors(sortedLabels, annotation, isHuman.value);
 
-      const traces = clusterLabels.map((label) => {
+      // domain 模式：悬停显示全称（B-4）；?highlight= 高亮指定 domain，其余弱化
+      const hl = highlightDomain.value;
+      const traces = sortedLabels.map((label) => {
         const x = umap1.filter((_, i) => clusterLabelsData[i] === label);
         const y = umap2.filter((_, i) => clusterLabelsData[i] === label);
-        const text = cellIds.filter((_, i) => clusterLabelsData[i] === label);
+        const ids = cellIds.filter((_, i) => clusterLabelsData[i] === label);
+        const text = annotation === 'domain'
+          ? ids.map(id => `${id}<br>${domainFullNameMap.get(label) || label}`)
+          : ids;
+        const dimmed = hl && annotation === 'domain' && label !== hl;
 
         return {
           x: x,
@@ -864,7 +966,8 @@ onMounted(() => {
           text: text,
           marker: {
             size: markerSize1.value,
-            color: colors[label]
+            color: colors.value[label],
+            opacity: dimmed ? 0.12 : 1
           }
         };
       });
@@ -878,10 +981,18 @@ onMounted(() => {
         plot_bgcolor: 'rgba(0,0,0,0)',
       };
 
+      // 组件可能已卸载（用户在请求返回前离开了页面）：容器不存在时静默跳过，避免 Plotly 抛错
+      const chartEl = document.getElementById('coord_chart');
+      if (!chartEl) {
+        coord_chartLoading.value = false;
+        annotationLoading.value = false;
+        return;
+      }
+
       Plotly.newPlot('coord_chart', traces, layout);
-      
+
       // 添加缩放事件监听，让左边图的缩放同步到右边图
-      document.getElementById('coord_chart').on('plotly_relayout', function(eventdata) {
+      chartEl.on('plotly_relayout', function(eventdata) {
         if (eventdata && eventdata['xaxis.range[0]'] !== undefined && !isSyncingZoom.value) {
           isSyncingZoom.value = true;
 
@@ -910,7 +1021,7 @@ onMounted(() => {
       });
       
       // 添加双击重置事件监听
-      document.getElementById('coord_chart').on('plotly_doubleclick', function() {
+      chartEl.on('plotly_doubleclick', function() {
         // 防止重复触发
         if (isDoubleClickReset.value) return;
         isDoubleClickReset.value = true;
@@ -942,9 +1053,42 @@ onMounted(() => {
       });
       
       coord_chartLoading.value = false;
+      annotationLoading.value = false;
     })
-    .catch(error => console.error('Error fetching UMAP data:', error));
+    .catch(error => {
+      console.error('Error fetching coordinate data:', error);
+      coord_chartLoading.value = false;
+      annotationLoading.value = false;
+    });
+};
+
+// 切换注释轴：重新拉取坐标并按新标签重建；已搜索的基因表达图一并重建
+watch(annotationMode, (val) => {
+  qcVisible.value = false;
+  hasDomainMeanData.value = false;
+  visibleLabels.value = [];
+  global_clusterLabels.value = [];
+  loadCoordinate(val);
+  if (isSearchgene.value) {
+    nextTick(() => searchgene());
+  }
 });
+
+// domain 模式下 Show NA / QC 开关：控制图例与图中 QC 类标签显隐
+watch(qcVisible, (show) => {
+  if (annotationMode.value !== 'domain') return;
+  const qc = global_clusterLabels.value.filter(l => QC_LABELS.has(l));
+  if (show) {
+    visibleLabels.value = [...new Set([...visibleLabels.value, ...qc])];
+  } else {
+    visibleLabels.value = visibleLabels.value.filter(l => !QC_LABELS.has(l));
+  }
+});
+
+const clearHighlight = () => {
+  highlightDomain.value = '';
+  updatePlot();
+};
 
 
 // 更新 UMAP 图表的方法
@@ -1104,6 +1248,7 @@ const coord_chartGeneLoading = ref(false);
 const searchgene = async () => {
   if (coord_chartLoading.value === false) {
     coord_chartGeneLoading.value = true;
+    suppressAutoSelect.value = true;
     // 请求参数
     const params = new URLSearchParams({
       id: route.params.id,
@@ -1213,7 +1358,8 @@ const searchgene = async () => {
         plot_bgcolor: 'rgba(0,0,0,0)',
       };
       Plotly.newPlot('coord_chart_gene', traces, genelayout);
-      
+      renderDomainMeanChart();
+
       // 添加缩放事件监听，让右边图的缩放同步到左边图
       document.getElementById('coord_chart_gene').on('plotly_relayout', function(eventdata) {
         if (eventdata && eventdata['xaxis.range[0]'] !== undefined && !isSyncingZoom.value) {
@@ -1315,18 +1461,22 @@ const searchgene = async () => {
       coord_chartGeneLoading.value = false;
       
       // 重置左边图的视图到原始大小
+      // 注意：relayout 会触发左图的 plotly_relayout 联动，把当前坐标范围内的 domain
+      // 重新勾选为可见，导致搜索基因后左图部分颜色消失；此处临时屏蔽该联动
       const leftChart = document.getElementById('coord_chart');
       if (leftChart) {
+        isSyncingZoom.value = true;
         Plotly.relayout('coord_chart', {
           'xaxis.autorange': true,
           'yaxis.autorange': true
         });
+        setTimeout(() => { isSyncingZoom.value = false; }, 100);
       }
       
-      // 重置勾选框为全选状态
-      visibleLabels.value = [...global_clusterLabels.value];
     } catch (error) {
       console.error('Failed to load genes:', error);
+    } finally {
+      suppressAutoSelect.value = false;
     }
   }
 
@@ -2235,6 +2385,63 @@ onUnmounted(() => {
 <style scoped>
 @import 'css/MainStyles.css';
 @import 'css/SCDStyles.css';
+
+/* ---- Color by 注释轴切换条（B-3 / C-3） ---- */
+.annotation-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 6px 0 12px;
+  min-height: 40px;
+}
+/* 左右控制条等高，保证两张图顶部平齐 */
+.information-right > .gene-search-con {
+  margin: 6px 0 12px;
+  min-height: 50px;
+}
+.information-left .marker-size-controller {
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin-left: auto;
+}
+.annotation-bar .label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.qc-toggle {
+  margin-left: 6px;
+}
+.highlight-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #FFF7E6;
+  border: 1px solid #FFD591;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.donor-note {
+  font-size: 12px;
+  color: #909399;
+  margin-top: -4px;
+}
+.domain-mean-box {
+  max-width: 900px;
+  margin: 24px auto 8px;
+  padding: 14px 18px 10px;
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+  background: #fff;
+}
+.domain-mean-box h2 {
+  font-size: 16px;
+  margin: 0 0 8px;
+  text-align: center;
+}
 
 
 /* ----------------------------------------------------------- */

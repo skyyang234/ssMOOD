@@ -18,8 +18,8 @@
 
                 <p><span class="bold-black">{{ $t('std3') }}</span>: {{ dataset.study_id }}</p>
                 <p><span class="bold-black">{{ $t('std4') }}</span>: {{ dataset.species }}</p>
-                <p><span class="bold-black">{{ $t('std5') }}</span>: {{ dataset.area }}</p>
-                <p><span class="bold-black">{{ $t('std6') }}</span>: {{ dataset.conditions }}</p>
+                <p><span class="bold-black">{{ $t('std5') }}</span>: {{ regionDisplay(dataset.area) }}</p>
+                <p><span class="bold-black">{{ $t('std6') }}</span>: {{ conditionDisplay(dataset.species, dataset.conditions) }}</p>
                 <p><span class="bold-black">{{ $t('std7') }}</span>: {{ dataset.sex }}</p>
                 <p><span class="bold-black">{{ $t('std8') }}</span>: {{ dataset.age }}</p>
                 <p><span class="bold-black">{{ $t('scd10') }}</span>: {{
@@ -31,7 +31,7 @@
                 <h1>{{ $t('scd2-1') }}</h1>
                 <p>
                   <span v-for="(ds, index) in datasetList" :key="ds" class="dataset-link" @click="goToDataset(ds)">
-                    {{ ds }}<span v-if="index < datasetList.length - 1">, </span>
+                    {{ displayName(ds) }}<span v-if="index < datasetList.length - 1">, </span>
                   </span>
                 </p>
               </div>
@@ -68,6 +68,18 @@
             <div class="information-content">
               <div class="information-left">
                 <h1>{{ $t('std17') }}</h1>
+                <!-- B-3 / C-3：Color by 注释轴切换（整合视图） -->
+                <div class="annotation-bar">
+                  <span class="label">{{ $t('std_color_by') }}:</span>
+                  <el-radio-group v-model="annotationMode" size="small">
+                    <el-radio-button v-for="opt in annotationOptions" :key="opt.value" :value="opt.value">
+                      {{ $t(opt.key) }}
+                    </el-radio-button>
+                  </el-radio-group>
+                  <el-checkbox v-if="annotationMode === 'domain'" v-model="qcVisible" size="small" class="qc-toggle">
+                    {{ $t('std_show_qc') }}
+                  </el-checkbox>
+                </div>
                 <div class="gene-search-con">
                   <span class="label">{{ $t('std16') }}:</span>
                   <el-input-number v-model="markerSize1" :min="1" :max="100" :step="1" size="small" controls-position=""
@@ -593,7 +605,13 @@ import BackToTop from './general/BackToTop.vue';
 import NavigationBar from './general/NavigationBar.vue';
 import config from '@/config';
 //----------以上为一个ssmood页面需要的最基础的东西--------------
-import colorMap from './color_map.js';
+// ST 注释轴共享逻辑（论文配色、图例排序、A-3/A-4 显示映射）
+import {
+  QC_LABELS,
+  domainFullNameMap, annotationOptionsFor, defaultAnnotationFor,
+  sortAnnotationLabels, buildAnnotationColors,
+  conditionDisplay, regionDisplay,
+} from '@/utils/annotation.js';
 const route = useRoute();
 const router = useRouter();
 
@@ -646,6 +664,13 @@ onMounted(() => {
       }
 
       //console.log(dataset.value); // 打印更新后的 dataset
+
+      // 物种决定 Color by 选项与默认注释轴（B/C 块：整合视图同样支持 annotation 参数）
+      datasetSpecies.value = String(dataset.value.species || '').toLowerCase();
+      const fromQuery = String(route.query.annotation || '');
+      const validQuery = annotationOptions.value.some(o => o.value === fromQuery);
+      annotationMode.value = validQuery ? fromQuery : defaultAnnotationFor(isHuman.value);
+      loadCoordinate(annotationMode.value);
     })
     .catch(error => {
       console.error('Error fetching dataset details:', error);
@@ -656,6 +681,9 @@ onMounted(() => {
 //加载空间位置图
 //------------------------------------------------------
 const coordinate_data = ref([]);
+// 样本显示名映射（dataset_id → display_name，如 ST0001_3D_DRN → M_V_3D_rep1）
+const displayNameMap = ref({});
+const displayName = (id) => displayNameMap.value[id] || id;
 const markerSize1 = ref(2);
 const global_clusterLabels = ref([])
 const visibleLabels = ref([])
@@ -666,6 +694,13 @@ const checkAllFlag = ref(true)
 const coord_chartLoading = ref(true)
 const isSyncingZoom = ref(false)
 const isSelectZoom = ref(false)
+
+// ---- Color by 注释轴（B-3 / C-3，整合视图）----
+const annotationMode = ref('celltype')
+const datasetSpecies = ref('')
+const qcVisible = ref(false)
+const isHuman = computed(() => datasetSpecies.value === 'human')
+const annotationOptions = computed(() => annotationOptionsFor(isHuman.value));
 
 // 全选/全不选
 const toggleAll = () => {
@@ -787,7 +822,7 @@ const updateGenePlot = () => {
         y,
         mode: 'markers',
         type: 'scattergl',
-        name: `${datasetId}-${label}`,
+        name: `${displayName(datasetId)}-${label}`,
         marker: {
           color,
           size: markerSize2.value,
@@ -877,7 +912,7 @@ const updatePlot = () => {
         if (cLabel === label && show) {
           x.push(umap1[i] + offsetX);
           y.push(umap2[i] + offsetY);
-          text.push(`${datasetId}: ${cellIds[i]}`);
+          text.push(`${displayName(datasetId)}: ${cellIds[i]}`);
         }
       });
 
@@ -887,7 +922,7 @@ const updatePlot = () => {
           y,
           mode: 'markers',
           type: 'scattergl',
-          name: `${datasetId} - ${label}`,
+          name: `${displayName(datasetId)} - ${label}`,
           legendgroup: datasetId,
           text,
           marker: {
@@ -914,13 +949,26 @@ const updatePlot = () => {
 
 
 
-onMounted(async () => {
+// 加载整合视图坐标（B-2 / C-2：annotation = celltype | domain | layer | celltype_v9 | class_v9）
+const loadCoordinate = async (annotation) => {
   await nextTick(); // 确保 DOM 渲染完成
   coord_chartLoading.value = true;
 
   const params = new URLSearchParams({
     id: route.params.study,
   });
+  if (annotation && annotation !== 'celltype') params.set('annotation', annotation);
+
+  // 加载样本显示名映射（含 display_name 的 ST 样本列表）
+  try {
+    const nameRes = await fetch(config.apiUrl + 'bst_getSTDatasetList.php');
+    const nameList = await nameRes.json();
+    const map = {};
+    (nameList || []).forEach((d) => { map[d.dataset_id] = d.display_name || d.dataset_id; });
+    displayNameMap.value = map;
+  } catch (e) {
+    console.error('Error fetching display names:', e);
+  }
 
   const response = await fetch(`${config.apiUrl}sst_getCoordinate.php?${params}`);
   const arrayBuffer = await response.arrayBuffer();
@@ -935,29 +983,16 @@ onMounted(async () => {
 
   const clusterLabels = data.cluster_labels;
 
-  // 排序 clusterLabels（含数字优先排序）
-  clusterLabels.sort((a, b) => {
-    const partsA = a.match(/\d+/);
-    const partsB = b.match(/\d+/);
-    if (partsA && partsB) {
-      return parseInt(partsA[0], 10) - parseInt(partsB[0], 10);
-    } else if (partsA) {
-      return -1;
-    } else if (partsB) {
-      return 1;
-    } else {
-      return a.localeCompare(b);
-    }
-  });
+  // 排序：论文固定顺序优先（domain/v9/class/layer），亚型走数字前缀
+  const sortedLabels = sortAnnotationLabels(clusterLabels, annotation);
+  global_clusterLabels.value = sortedLabels;
+  // domain 模式下 NA / QC 默认隐藏（可打开）
+  visibleLabels.value = (annotation === 'domain' && !qcVisible.value)
+    ? sortedLabels.filter(l => !QC_LABELS.has(l))
+    : [...sortedLabels];
 
-  global_clusterLabels.value = clusterLabels;
-  visibleLabels.value = [...clusterLabels];
-
-  // 构建颜色映射
-  colors.value = clusterLabels.reduce((acc, label) => {
-    acc[label] = colorMap[label] || "rgb(128,128,128)";
-    return acc;
-  }, {});
+  // 构建颜色映射（论文配色；QC/NA 灰显）
+  colors.value = buildAnnotationColors(sortedLabels, annotation, isHuman.value);
 
   await nextTick();
 
@@ -989,7 +1024,7 @@ onMounted(async () => {
     const offsetX = gridX * OFFSET_STEP;
     const offsetY = (rows - 1 - gridY) * OFFSET_STEP; // 反转 Y
 
-    for (const label of clusterLabels) {
+    for (const label of sortedLabels) {
       const x = [];
       const y = [];
       const text = [];
@@ -998,7 +1033,8 @@ onMounted(async () => {
         if (cLabel === label) {
           x.push(umap1[i] + offsetX);
           y.push(umap2[i] + offsetY);
-          text.push(cellIds[i]);
+          // domain 模式悬停显示全称（B-4）
+          text.push(annotation === 'domain' ? `${cellIds[i]}<br>${domainFullNameMap.get(label) || label}` : cellIds[i]);
         }
       });
 
@@ -1078,6 +1114,28 @@ onMounted(async () => {
   });
 
   coord_chartLoading.value = false;
+};
+
+// 切换注释轴：重新拉取坐标并按新标签重建；已搜索的基因表达图一并重建
+watch(annotationMode, (val) => {
+  qcVisible.value = false;
+  visibleLabels.value = [];
+  global_clusterLabels.value = [];
+  loadCoordinate(val);
+  if (isSearchgene.value) {
+    nextTick(() => searchgene());
+  }
+});
+
+// domain 模式下 Show NA / QC 开关
+watch(qcVisible, (show) => {
+  if (annotationMode.value !== 'domain') return;
+  const qc = global_clusterLabels.value.filter(l => QC_LABELS.has(l));
+  if (show) {
+    visibleLabels.value = [...new Set([...visibleLabels.value, ...qc])];
+  } else {
+    visibleLabels.value = visibleLabels.value.filter(l => !QC_LABELS.has(l));
+  }
 });
 
 
@@ -1085,6 +1143,8 @@ const updateUmap1 = () => {
   Plotly.restyle('coord_chart', 'marker.size', [markerSize1.value]);
 };
 
+
+let isPageUnmounted = false;
 
 //------------------------------------------------------
 //分类表
@@ -1097,6 +1157,7 @@ onMounted(async () => {
   fetch(config.apiUrl + `sst_getNumberOfCluster.php?${params}`)
     .then(response => response.json())
     .then(dataFromPhp => {
+      if (isPageUnmounted || !document.getElementById('myClusterChart')) return;
       // 提取标签和细胞数量
       const labels = Object.keys(dataFromPhp);
       const cellCounts = Object.values(dataFromPhp);
@@ -1134,7 +1195,7 @@ onMounted(async () => {
       // 绘制图表
       Plotly.newPlot('myClusterChart', [trace], layout);
     })
-    .catch(error => console.error('Error fetching data from scd_getNumberOfCluster.php:', error));
+    .catch(error => console.error('Error fetching data from sst_getNumberOfCluster.php:', error));
 });
 
 //------------------------------------------------------
@@ -1339,7 +1400,7 @@ const searchgene = async () => {
               y,
               mode: 'markers',
               type: 'scattergl',
-              name: `${datasetId}-${label}`,
+              name: `${displayName(datasetId)}-${label}`,
               marker: {
                 color,
                 size: markerSize2.value,
@@ -2326,17 +2387,19 @@ onMounted(() => {
   window.addEventListener('resize', resizeMyChart);
 });
 const resizeMyChart = () => {
-  Plotly.Plots.resize('myClusterChart');
-  Plotly.Plots.resize('coord_chart');
+  if (isPageUnmounted) return;
+  if (document.getElementById('myClusterChart')) Plotly.Plots.resize('myClusterChart');
+  if (document.getElementById('coord_chart')) Plotly.Plots.resize('coord_chart');
   if (isSearchgene.value === true) {
-    Plotly.Plots.resize('coord_chart_gene');
-    Plotly.Plots.resize('expressionHeatmap');
+    if (document.getElementById('coord_chart_gene')) Plotly.Plots.resize('coord_chart_gene');
+    if (document.getElementById('expressionHeatmap')) Plotly.Plots.resize('expressionHeatmap');
   }
 
 };
 
 //import { onUnmounted } from 'vue';
 onUnmounted(() => {
+  isPageUnmounted = true;
   window.removeEventListener('resize', resizeMyChart);
   genes.value = [];
   coordinate_data.value = [];
@@ -2352,6 +2415,21 @@ onUnmounted(() => {
 @import 'css/MainStyles.css';
 @import 'css/SCDStyles.css';
 
+/* ---- Color by 注释轴切换条（B-3 / C-3） ---- */
+.annotation-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 6px 0 12px;
+}
+.annotation-bar .label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.qc-toggle {
+  margin-left: 6px;
+}
 
 /* ----------------------------------------------------------- */
 /* 差异表达分析右容器表格,避免影响全局样式 */

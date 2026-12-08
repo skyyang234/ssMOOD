@@ -8,7 +8,8 @@ This mapping helps ensure reproducibility in research and makes it easier to tra
 ```markdown
 | Running Version | Codebase Version | Release Date | Notes                |
 | --------------- | ---------------- | ------------ | -------------------- |
-| v2.0.0 (Now)    | v4.9.0           | 2026-11-08   | Latest release       |
+| v2.1.0 (Now)    | v5.0.0           | 2026-12-06   | Latest release       |
+| v2.0.0          | v4.9.0           | 2026-11-08   | UI modernization     |
 | v1.1.1          | v4.8.0           | 2026-03-07   | Third release        |
 | v1.1.0          | v4.7.0           | 2025-08-27   | Second release       |
 | v1.0.0          | v4.6.0           | 2025-07-06   | First major release  |
@@ -18,6 +19,18 @@ This mapping helps ensure reproducibility in research and makes it easier to tra
 * **Running Version**: the version number displayed in the software interface or release notes.
 * **Codebase Version**: the internal development version of the core analysis engine.
 * **Notes**: brief description of the release status.
+
+---
+## V2.1.0
+This release aligns the website with the manuscript's final annotation, coloring and wording, and adds a new Spatial domains overview page.
+
+* **New "Spatial domains" overview**: A new Browse entry (`Browse → Spatial domains`) presents all 78 mouse spatial domains in one table (Figure 1C / Table S1): domain color, full Allen CCF name, section (I–V), region, cell counts per condition (N / ES / SS / R / S), total cells and superclass composition as a color bar. Clicking a domain opens the domain view of its section with that domain highlighted.
+* **Color by in Spatial Transcriptomics**: Slice and integrated ST pages now offer a **Color by** switcher. Mouse datasets support *Cell type* (default) and *Spatial domain*; human datasets support *Cell type (v9)* (default), *Cell class*, *Cortical layer*, and the previous annotation (*Cell type (previous)*). All color scales, legend orders and QC-graying follow the paper's official palettes.
+* **Paper-consistent wording and numbers**: Condition names now read N (day 0) / ES (day 3) / SS (day 7) / R (day 10) / S (day 10) with stage color dots; brain regions read I · mPFC / II · Stri / III · HIP / IV · VTA / V · DRN; home-page and module statistics now use the paper-reported counts: 58 sections (50 mouse + 8 human), 78 spatial domains, 3.85 million spatial bins, and 619,193 single-cell nuclei.
+* **Human snRNA-seq recolored**: The 46 human snRNA-seq subtypes now use the manuscript's official palette and ordering (previously generic colors).
+* **Domain hover details**: Hovering a cell in the domain view now shows the cell barcode together with the full Allen CCF name of the spatial domain; NA / QC bins are grayed out and hidden by default (toggleable).
+* **Donor information**: Human ST dataset pages now display donor IDs, with a note that BA12_S and BA46_S are from the same two MDD donors.
+* **Documentation**: Methods and Usage pages describe the spatial domain analysis, the human cell-type (v9) and layer annotations, and the new Color by controls; the news and version mapping were updated accordingly.
 
 ---
 ## V2.0.0

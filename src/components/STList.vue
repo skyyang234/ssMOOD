@@ -12,6 +12,12 @@
                         <ssmoodStudy4 />
                     </div>
                     <h3>{{ $t('bst2-2') }}</h3>
+                    <!-- E 块：空间结构域概览表入口 -->
+                    <div class="domains-entry">
+                        <el-button size="default" @click="$router.push('/browse/SpatialDomains')">
+                            {{ $t('sd_title') }} →
+                        </el-button>
+                    </div>
                     <!-- 筛选逻辑 -->
                     <el-card class="filter-box" shadow="never">
                         <el-row :gutter="20" align="middle" class="filter-row">
@@ -67,24 +73,39 @@
                                     <el-option label="Female" value="female" />
                                 </el-select>
                             </el-col>
+
+                            <!-- 数据集数量 -->
+                            <el-col :span="12" class="dataset-count">
+                                {{ $t('integrated_dataset_total') }} <strong>{{ filteredDatasets.length }}</strong> {{ $t('integrated_dataset_unit') }}
+                            </el-col>
                         </el-row>
                     </el-card>
 
                     <!-- 数据集列表 -->
 
                     <el-table :data="filteredDatasets" stripe style="width: 100%;">
-                        <!-- 数据集编号（可点击跳转） -->
-                        <el-table-column prop="dataset_id" :label="$t('bsc6.1')" width="180">
+                        <!-- 样本显示名（可点击跳转；跳转仍用内部 dataset_id） -->
+                        <el-table-column prop="display_name" :label="$t('bsc6.1')" width="180">
                             <template #default="{ row }">
                                 <span class="clickable" @click="goToDatasetDetails(row.dataset_id)">
-                                    {{ row.dataset_id }}
+                                    {{ row.display_name || row.dataset_id }}
                                 </span>
                             </template>
                         </el-table-column>
                         <el-table-column prop="species" :label="$t('bsc6.2')" />
                         <el-table-column prop="sex" :label="$t('bsc6.3')" />
-                        <el-table-column prop="conditions" :label="$t('bsc6.4')" />
-                        <el-table-column prop="area" :label="$t('bsc6.5')" />
+                        <el-table-column prop="conditions" :label="$t('bsc6.4')">
+                            <template #default="{ row }">
+                                <span v-if="stageColors[row.conditions]" class="stage-dot"
+                                    :style="{ background: stageColors[row.conditions] }"></span>
+                                {{ conditionDisplay(row.species, row.conditions) }}
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="area" :label="$t('bsc6.5')">
+                            <template #default="{ row }">
+                                {{ regionDisplay(row.area) }}
+                            </template>
+                        </el-table-column>
                         <el-table-column prop="age" :label="$t('bsc6.6')" />
                         <el-table-column prop="cells" :label="$t('bsc6.7')" />
                         <el-table-column prop="way" :label="$t('bsc6.8')" />
@@ -106,6 +127,9 @@ import BackToTop from './general/BackToTop.vue';
 import NavigationBar from './general/NavigationBar.vue';
 import config from '@/config';
 //----------以上为一个ssmood页面需要的最基础的东西--------------
+// A-3/A-4：阶段名与脑区写法对齐论文；阶段色点用论文 stage 配色
+import { conditionDisplay, regionDisplay } from '@/utils/annotation.js';
+import { stageColors } from '@/components/paper_colors.js';
 
 const datasets = ref([]);
 const filters = ref({
@@ -145,6 +169,22 @@ const goToDatasetDetails = (datasetId) => {
 
 <style scoped>
 @import 'css/MainStyles.css';
+
+/* 阶段色点（stage_colors.csv 论文配色） */
+.stage-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+/* E 块：空间结构域概览表入口 */
+.domains-entry {
+    margin-bottom: 16px;
+}
 
 .has-submenu {
     background: rgba(255, 255, 255, 0.3);
@@ -240,5 +280,19 @@ button:hover {
     text-decoration: none;
     color: rgba(093, 116, 162, 0.8);
     /* 悬浮时的颜色 */
+}
+
+.dataset-count {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    color: #606266;
+    font-size: 14px;
+}
+
+.dataset-count strong {
+    color: #303133;
+    font-weight: 600;
+    margin: 0 4px;
 }
 </style>

@@ -41,13 +41,14 @@ import { useRouter } from 'vue-router';
 
 const router = useRouter();
 const conditionActions = [
-  { id: 'study2.conditions.0D', label: '0D Control' },
-  { id: 'study2.conditions.3D', label: '3D' },
-  { id: 'study2.conditions.7D', label: '7D' },
-  { id: 'study2.conditions.S', label: 'Susceptible' },
-  { id: 'study2.conditions.R', label: 'Resilient' },
+  { id: 'study2.conditions.0D', label: 'N (day 0)' },
+  { id: 'study2.conditions.3D', label: 'ES (day 3)' },
+  { id: 'study2.conditions.7D', label: 'SS (day 7)' },
+  { id: 'study2.conditions.S', label: 'S (day 10)' },
+  { id: 'study2.conditions.R', label: 'R (day 10)' },
 ];
-const regionActions = ['I', 'II', 'III', 'IV', 'V'].map(region => ({ id: `study2.area.${region}`, label: region }));
+const regionMap = { I: 'I · mPFC', II: 'II · Stri', III: 'III · HIP', IV: 'IV · VTA', V: 'V · DRN' };
+const regionActions = ['I', 'II', 'III', 'IV', 'V'].map(region => ({ id: `study2.area.${region}`, label: regionMap[region] }));
 
 const goToPage = (study) => {
   router.push({ name: 'stStudy', params: { study } });

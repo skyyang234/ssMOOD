@@ -48,8 +48,9 @@ $data = json_encode([
     'gene_sets' => $gene_sets
 ]);
 
-// 运行 Python
-$command = "python3 enrichment.py";
+// 运行 Python（Windows 本地用 `python`，服务器为 `python3`）
+$pyCmd = strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' ? 'python' : 'python3';
+$command = escapeshellcmd($pyCmd) . " " . escapeshellarg(__DIR__ . DIRECTORY_SEPARATOR . "enrichment.py");
 $descriptorspec = [
     0 => ["pipe", "r"],
     1 => ["pipe", "w"],
@@ -68,7 +69,7 @@ if (is_resource($process)) {
 
     proc_close($process);
 
-    if ($errors) {
+    if ($errors && trim($output) === '') {
         echo "错误: $errors";
     } else {
         echo $output;

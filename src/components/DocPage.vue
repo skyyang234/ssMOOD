@@ -5,7 +5,8 @@
             <section class="page-section">
                 <div v-if="loading">{{ $t('doc_loading') }}</div>
                 <template v-else>
-                    <VideoPlayer v-if="isUsage" />
+                    <!-- 旧版界面操作视频暂时下线，待新录教程后恢复（组件 general/VideoPlayer.vue 保留） -->
+                    <!-- <VideoPlayer v-if="isUsage" /> -->
                     <div v-html="content" class="md"></div>
                 </template>
             </section>
@@ -15,12 +16,12 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, onMounted, watch } from "vue"; // 恢复视频区块时把 computed 加回 import
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import BackToTop from "./general/BackToTop.vue";
 import NavigationBar from "./general/NavigationBar.vue";
-import VideoPlayer from "./general/VideoPlayer.vue";
+//import VideoPlayer from "./general/VideoPlayer.vue"; // 旧版视频暂时下线，恢复时连同模板中的注释一起打开
 
 import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js';
@@ -49,7 +50,7 @@ const route = useRoute();
 const { t, locale } = useI18n();
 const content = ref("");
 const loading = ref(true);
-const isUsage = computed(() => route.params.name === "Usage");
+//const isUsage = computed(() => route.params.name === "Usage"); // 仅服务视频区块，随之下线
 
 const loadMarkdown = async (name) => {
     if (!name) {

@@ -16,8 +16,6 @@
           <div class="ss-footer-col-title">{{ $t('database') || 'Database' }}</div>
           <router-link to="/browse/singlecell" class="ss-footer-link">{{ $t('browse-SingleCell') }}</router-link>
           <router-link to="/browse/spatialtranscriptome" class="ss-footer-link">{{ $t('browse-SpatialTranscriptome') }}</router-link>
-          <router-link to="/browse/atac" class="ss-footer-link">scATAC-seq</router-link>
-          <router-link to="/browse/gwas" class="ss-footer-link">GWAS / scDRS</router-link>
         </div>
 
         <div class="ss-footer-col">
@@ -53,8 +51,8 @@
 <script setup>
 import { computed } from 'vue';
 
-const version = '2.0.0';
-const releaseDate = 'August 2026';
+const version = '2.1.0';
+const releaseDate = 'December 2026';
 const year = computed(() => new Date().getFullYear());
 </script>
 

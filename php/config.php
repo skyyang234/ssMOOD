@@ -10,7 +10,7 @@ header("Access-Control-Allow-Credentials: true");
 
 header('Content-Type: application/json');
 // 数据库配置
-$servername = "localhost";
+// 本地开发：优先读取 php/db.local.php；服务器部署：读取 /etc/ssmood/db.php
 
 /*
 /etc/ssmood/db.php示例：
@@ -25,10 +25,19 @@ sudo chown www-data:www-data /etc/ssmood/db.php
 sudo chmod 600       /etc/ssmood/db.php
 */
 
-$creds = require '/etc/ssmood/db.php';
+$credsFile = __DIR__ . '/db.local.php';
+if (!is_file($credsFile)) {
+    $credsFile = '/etc/ssmood/db.php';
+}
+$creds = require $credsFile;
+$servername = $creds['host'] ?? (getenv('SSMOOD_DB_HOST') ?: "localhost");
 $username = $creds['user'];
 $password = $creds['pass'];
-$dbname = "ssmood";
+$dbname = $creds['name'] ?? "ssmood";
+// v2 库（ssMOOD v2 结构：sample/project/feature/ATAC 等），供 helpers.php 的 ATAC 接口使用
+$dbname_v2 = $creds['name_v2'] ?? "ssmood_v2";
+$dbport = (int)($creds['port'] ?? 3306);
+$host = $servername;
 $logFile = "./logfile.log";
 
 // Kimi

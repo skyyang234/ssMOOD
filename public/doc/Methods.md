@@ -131,4 +131,21 @@ Returned fields:
 * `c` = combined score
 * `g` = matched genes
 
+## Spatial Domain Annotation (Mouse Stereo-seq)
+
+The mouse Stereo-seq sections are annotated with **spatial domains** following the manuscript (Figure 1C, Table S1). Each coronal section (I–V: mPFC, Stri, HIP, VTA, DRN) is segmented into contiguous tissue regions that share a consistent cell-type composition; 78 domains are defined in total across the five sections, and each domain name follows Allen CCF anatomy.
+
+* **Domain view**: On every mouse slice page, the *Color by* switcher selects between the default cell-type view and the spatial domain view. Colors, legend order and hover information (cell barcode plus the domain's full Allen CCF name) follow the paper.
+* **QC handling**: Bins flagged as low quality in the manuscript are rendered in gray as *Not in paper (QC)* and are hidden by default; the *Show NA / QC* checkbox makes them visible.
+* **Composition summary**: The [Spatial domains](/browse/SpatialDomains) overview table reports cell counts per domain × condition (two mice per condition), matching Table S1 of the manuscript; the superclass composition of each domain is shown as a color bar.
+
+## Human snRNA-seq Annotation: Cell Types (v9), Classes and Layers
+
+Human dlPFC (BA9 / BA11 / BA12 / BA46) snRNA-seq nuclei are annotated at three levels; the *v9* annotation is the manuscript's final version.
+
+* **Cell type (v9)**: fine-grained subtypes with the manuscript's official palette and ordering; low-quality nuclei are grayed as *Low quality (QC)*.
+* **Cell class**: broader classes (e.g. glutamatergic neurons, GABAergic neurons, non-neurons), colored per the paper.
+* **Cortical layer**: nuclei are mapped to cortical layers according to the manuscript's layer assignments.
+* **Previous annotation**: the pre-v9 cell-type labels remain available via *Cell type (previous)* for continuity with earlier releases; the 46 human snRNA-seq subtypes in the single-cell module also use the manuscript's official palette.
+
 

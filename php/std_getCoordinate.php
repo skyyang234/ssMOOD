@@ -17,8 +17,51 @@ if (empty($datasetId)) {
     exit;
 }
 
-$sql = "SELECT c.spatial_cell_id, c.x_coordinate, c.y_coordinate, c.cluster_label2
+// 注释轴参数：celltype(默认,现状) | domain(小鼠 ST, st_cell_domain) | layer|celltype_v9|class_v9(人脑 ST v9, st_cell_annotation_v9)
+$annotation = $_GET['annotation'] ?? 'celltype';
+if (!in_array($annotation, ['celltype', 'domain', 'layer', 'celltype_v9', 'class_v9'], true)) {
+    $annotation = 'celltype';
+}
+
+// 目标注释表对该数据集无覆盖时（如小鼠数据集请求 layer），回退默认 celltype
+if ($annotation !== 'celltype') {
+    $annTable = ($annotation === 'domain') ? 'st_cell_domain' : 'st_cell_annotation_v9';
+    $chk = $conn->prepare("SELECT COUNT(*) AS n FROM $annTable WHERE dataset_id = ?");
+    $chk->bind_param("s", $datasetId);
+    $chk->execute();
+    $nCover = (int)($chk->get_result()->fetch_assoc()['n'] ?? 0);
+    $chk->close();
+    if ($nCover === 0) {
+        $annotation = 'celltype';
+    }
+}
+
+// 按 annotation 选择 label 列与 JOIN；QC 行以独立标签返回（domain 表 'Not in paper (QC)' / v9 低质量 'Low quality (QC)'），前端可灰显
+switch ($annotation) {
+    case 'domain':
+        $joinSql = "LEFT JOIN st_cell_domain x ON x.dataset_id = c.dataset_id AND x.cell_id = c.spatial_cell_id";
+        $labelSql = "COALESCE(x.domain, 'Unannotated')";
+        break;
+    case 'layer':
+        $joinSql = "LEFT JOIN st_cell_annotation_v9 x ON x.dataset_id = c.dataset_id AND x.cell_id = c.spatial_cell_id";
+        $labelSql = "COALESCE(x.layer_final, 'Low quality (QC)')";
+        break;
+    case 'celltype_v9':
+        $joinSql = "LEFT JOIN st_cell_annotation_v9 x ON x.dataset_id = c.dataset_id AND x.cell_id = c.spatial_cell_id";
+        $labelSql = "COALESCE(x.celltype_final, 'Low quality (QC)')";
+        break;
+    case 'class_v9':
+        $joinSql = "LEFT JOIN st_cell_annotation_v9 x ON x.dataset_id = c.dataset_id AND x.cell_id = c.spatial_cell_id";
+        $labelSql = "COALESCE(x.cell_class_final, 'Low quality (QC)')";
+        break;
+    default:
+        $joinSql = "";
+        $labelSql = "c.cluster_label2";
+}
+
+$sql = "SELECT c.spatial_cell_id, c.x_coordinate, c.y_coordinate, $labelSql AS label
         FROM spatial_cells c
+        $joinSql
         WHERE c.dataset_id = ?";
 $stmt = $conn->prepare($sql);
 if (!$stmt) {
@@ -39,9 +82,9 @@ if ($result->num_rows > 0) {
             'i' => $row['spatial_cell_id'],
             'x' => $row['x_coordinate'],
             'y' => $row['y_coordinate'],
-            'c' => $row['cluster_label2'],
+            'c' => $row['label'],
         );
-        $cluster_labels[$row['cluster_label2']] = true;
+        $cluster_labels[$row['label']] = true;
     }
 } else {
     echo "0 results";
@@ -52,7 +95,7 @@ if ($result->num_rows > 0) {
 $conn->close();
 
 $cluster_labels = array_keys($cluster_labels);
-$response = json_encode(['coordinate_data' => $umap_data, 'cluster_labels' => $cluster_labels]);
+$response = json_encode(['coordinate_data' => $umap_data, 'cluster_labels' => $cluster_labels, 'annotation' => $annotation]);
 if (json_last_error() !== JSON_ERROR_NONE) {
     http_response_code(500);
     echo "JSON Error: " . json_last_error_msg();

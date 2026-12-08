@@ -33,7 +33,7 @@
                 <h1>{{ $t('scd2-1') }}</h1>
                 <p>
                   <span v-for="(ds, index) in datasetList" :key="ds" class="dataset-link" @click="goToDataset(ds)">
-                    {{ ds }}<span v-if="index < datasetList.length - 1">, </span>
+                    {{ displayName(ds) }}<span v-if="index < datasetList.length - 1">, </span>
                   </span>
                 </p>
 
@@ -642,7 +642,8 @@ import BackToTop from './general/BackToTop.vue';
 import NavigationBar from './general/NavigationBar.vue';
 import config from '@/config';
 //----------以上为一个ssmood页面需要的最基础的东西--------------
-import colorMap from './color_map.js';
+// F-5：人脑 snRNA 46 亚型论文配色与排序（含小鼠 fallback 配色）
+import { resolveIsHumanSnrna, sortSnrnaLabels, buildSnrnaColors } from '@/utils/scColors.js';
 import _merge from "lodash/merge";
 import { QuestionFilled } from '@element-plus/icons-vue'
 const route = useRoute();
@@ -699,12 +700,26 @@ const dataset = ref({
 function goToDataset(id) {
   router.push(`/browse/SingleCell/${id}`);
 }
+// 样本显示名映射（dataset_id → display_name，如 SC0001_3D_DRN → M_V_3D_rep1）
+const displayNameMap = ref({});
+const displayName = (id) => displayNameMap.value[id] || id;
 const datasetList = ref([])
-onMounted(() => {
+onMounted(async () => {
   console.log(route.params.study);
   const params = new URLSearchParams({
     id: route.params.study
   });
+
+  // 加载样本显示名映射（含 display_name 的 SC 样本列表）
+  try {
+    const nameRes = await fetch(config.apiUrl + 'bsc_getSCDatasetList.php');
+    const nameList = await nameRes.json();
+    const map = {};
+    (nameList || []).forEach((d) => { map[d.dataset_id] = d.display_name || d.dataset_id; });
+    displayNameMap.value = map;
+  } catch (e) {
+    console.error('Error fetching display names:', e);
+  }
 
   fetch(config.apiUrl + `study_getDatasetDetail.php?${params}`)
     .then(response => {
@@ -921,23 +936,11 @@ onMounted(() => {
         labelMap.set(label, index);
       });
 
-      clusterLabels.sort((a, b) => {
-        const partsA = a.match(/\d+/);
-        const partsB = b.match(/\d+/);
-        if (partsA && partsB) {
-          // 如果两个字符串都包含数字，则按数字排序
-          return parseInt(partsA[0], 10) - parseInt(partsB[0], 10);
-        } else if (partsA) {
-          // 如果只有 a 包含数字，则 a 排在 b 前面
-          return -1;
-        } else if (partsB) {
-          // 如果只有 b 包含数字，则 b 排在 a 前面
-          return 1;
-        } else {
-          // 如果两个字符串都不包含数字，则按字母顺序排序
-          return a.localeCompare(b);
-        }
-      });
+      // F-5：人脑 snRNA 用论文 46 亚型配色与顺序；小鼠沿用原配色
+      const isHumanSnrna = resolveIsHumanSnrna(clusterLabels, dataset.value.species);
+      const sortedClusterLabels = sortSnrnaLabels(clusterLabels, isHumanSnrna);
+      clusterLabels.length = 0;
+      clusterLabels.push(...sortedClusterLabels);
       global_clusterLabels.value = [...clusterLabels];
       visibleLabels.value = [...clusterLabels];
       //console.log(clusterLabels);
@@ -947,10 +950,7 @@ onMounted(() => {
       const clusterLabelsData = umapData.value.map(d => d.c);
 
 
-      colors.value = clusterLabels.reduce((acc, label) => {
-        acc[label] = colorMap[label] || 'rgb(128,128,128)'; // 如果没有找到对应的颜色，则使用默认颜色 #000
-        return acc;
-      }, {});
+      colors.value = buildSnrnaColors(clusterLabels, isHumanSnrna);
       //console.log(colors);
       const traces = clusterLabels.map((label) => {
         const x = umap1.filter((_, i) => clusterLabelsData[i] === label);
@@ -989,10 +989,17 @@ onMounted(() => {
       };
 
 
+      // 组件可能已卸载（用户在请求返回前离开了页面）：容器不存在时静默跳过
+      const umapEl = document.getElementById('umap-plot');
+      if (!umapEl) {
+        umapLoading.value = false;
+        return;
+      }
+
       Plotly.newPlot('umap-plot', traces, layout);
 
       // 添加缩放事件监听，让左边图的缩放同步到右边图
-      document.getElementById('umap-plot').on('plotly_relayout', function(eventdata) {
+      umapEl.on('plotly_relayout', function(eventdata) {
         if (eventdata && eventdata['xaxis.range[0]'] !== undefined && !isSyncingZoom.value) {
           isSyncingZoom.value = true;
 
@@ -1019,7 +1026,7 @@ onMounted(() => {
 
 
       // 添加双击重置事件监听，让左边图的双击同步到右边图
-      document.getElementById('umap-plot').on('plotly_doubleclick', function() {
+      umapEl.on('plotly_doubleclick', function() {
         // 重置为全选状态
         visibleLabels.value = [...global_clusterLabels.value];
 
@@ -1093,7 +1100,8 @@ onMounted(async () => {
         }
       };
 
-      // 绘制图表
+      // 绘制图表（组件已卸载时容器不存在，静默跳过）
+      if (!document.getElementById('myClusterChart')) return;
       Plotly.newPlot('myClusterChart', [trace], layout);
     })
     .catch(error => console.error('Error fetching data from scd_getNumberOfCluster.php:', error));

@@ -28,10 +28,13 @@ The **Home** page provides a comprehensive overview of the database and highligh
 The **Browse** section enables users to explore datasets in two primary categories:
 
 * **Single-cell datasets**
-  Includes both integrated datasets (aggregated from multiple studies) and individual datasets. As of August 2025, there are 626,425 cells.
+  Includes both integrated datasets (aggregated from multiple studies) and individual datasets. The paper-reported total is 619,193 nuclei (278,988 mouse + 340,205 human).
 
 * **ST datasets**
-  Also includes both integrated and individual datasets, supporting both cross-study comparisons and single-study analyses. As of August 2025, there are 5,506,379 ST data.
+  Also includes both integrated and individual datasets, supporting both cross-study comparisons and single-study analyses. The paper-reported total is 3.85 million spatially resolved bins across 58 sections (50 mouse + 8 human), with 78 spatial domains defined in the mouse data.
+
+* **Spatial domains**
+  A dedicated overview table of all 78 mouse spatial domains (Figure 1C / Table S1): colors, Allen CCF full names, cell counts per condition and superclass composition. Clicking a domain opens its slice with the domain highlighted.
 
 This section is designed to provide intuitive access to raw and processed data, facilitating downstream analyses.
 
@@ -47,9 +50,6 @@ The **About** section provides comprehensive background information:
 * **Usage**
   Offers guidance on accessing and analyzing datasets, including search, filtering, and visualization features.
 
-* **FAQ**
-  Answers to frequently asked questions regarding data interpretation, usage, and troubleshooting.
-
 * **Contact Us**
   Provides contact information for technical support, collaborative inquiries, and data contribution requests.
 
@@ -60,7 +60,7 @@ The **About** section provides comprehensive background information:
 The **Download** section provides direct access to:
 
 * **Raw datasets**
-  Publicly available single-cell and bulk RNA-seq datasets for offline analysis.
+  Single-cell and spatial transcriptomics datasets in h5ad format, to be released upon publication.
 
 * **Source code**
   The complete source code of the web application, enabling reproducibility, local deployment, and further customization.
@@ -141,6 +141,21 @@ Taking the **single-cell integrated dataset page** as an example:
 
 * Provides flexible selection and combination of specific cell clusters for customized visualization.
 * The UMAP (or spatial coordinates) and the gene expression plot are dynamically linked, ensuring synchronized updates across views.
+
+\[8]. **Color by (Spatial Transcriptomics)**
+
+Human slices — annotation options:
+
+![color by human](./doc/img/color_by_human.png "color by (human)")
+
+* Human slice pages: switch between **Cell type (v9)** (default), **Cell class**, **Cortical layer**, and the previous annotation (**Cell type (previous)**). All palettes and legend orders follow the paper.
+
+Mouse slices — annotation options:
+
+![color by mouse](./doc/img/color_by_mouse.png "color by (mouse)")
+
+* Mouse slice pages: switch between **Cell type** (default) and **Spatial domain**. In the domain view, hovering a cell shows its barcode and the domain's full Allen CCF name; NA / QC bins are grayed out and hidden by default — tick *Show NA / QC* to display them.
+* Switching the annotation rebuilds the spatial map, and if a gene has been searched, the expression plot is rebuilt as well. A domain-mode extra panel shows the searched gene's mean expression across spatial domains.
 
 
 

@@ -56,23 +56,33 @@
                   <el-option label="Female" value="female" />
                 </el-select>
               </el-col>
+
+              <!-- 数据集数量 -->
+              <el-col :span="12" class="dataset-count">
+                {{ $t('integrated_dataset_total') }} <strong>{{ filteredDatasets.length }}</strong> {{ $t('integrated_dataset_unit') }}
+              </el-col>
             </el-row>
           </el-card>
 
 
           <!-- 数据集列表 -->
           <el-table :data="filteredDatasets" stripe style="width: 100%;">
-            <el-table-column prop="dataset_id" :label="$t('bsc6.1')" width="180">
+            <!-- 样本显示名（可点击跳转；跳转仍用内部 dataset_id） -->
+            <el-table-column prop="display_name" :label="$t('bsc6.1')" width="180">
               <template #default="{ row }">
                 <span class="clickable" @click="goToDatasetDetails(row.dataset_id)">
-                  {{ row.dataset_id }}
+                  {{ row.display_name || row.dataset_id }}
                 </span>
               </template>
             </el-table-column>
 
             <el-table-column prop="species" :label="$t('bsc6.2')" />
             <el-table-column prop="sex" :label="$t('bsc6.3')" />
-            <el-table-column prop="conditions" :label="$t('bsc6.4')" />
+            <el-table-column prop="conditions" :label="$t('bsc6.4')">
+              <template #default="{ row }">
+                {{ formatCondition(row.species, row.conditions) }}
+              </template>
+            </el-table-column>
             <el-table-column prop="area" :label="$t('bsc6.5')" />
             <el-table-column prop="age" :label="$t('bsc6.6')" />
             <el-table-column prop="cells" :label="$t('bsc6.7')" />
@@ -105,6 +115,10 @@ const filters = ref({
   area: 'all',
   sex: 'all'
 });
+
+// 条件名转论文写法（CSDS 阶段）：N (day 0)、ES (day 3)、SS (day 7)、R (day 10)、S (day 10)；人脑 Control/MDD 保持原样
+const conditionMap = { '0D': 'N (day 0)', '3D': 'ES (day 3)', '7D': 'SS (day 7)', 'Res': 'R (day 10)', 'Sus': 'S (day 10)' };
+const formatCondition = (species, cond) => species === 'mouse' ? (conditionMap[cond] || cond) : cond;
 
 const filteredDatasets = computed(() => {
   return datasets.value.filter(dataset => {
@@ -263,6 +277,20 @@ button:hover {
 
 .filter-select {
   width: 100%;
+}
+
+.dataset-count {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: #606266;
+  font-size: 14px;
+}
+
+.dataset-count strong {
+  color: #303133;
+  font-weight: 600;
+  margin: 0 4px;
 }
 
 .filter-box:hover {
