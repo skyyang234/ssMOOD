@@ -120,7 +120,8 @@ onMounted(async () => {
 /* ── Modality Cards ── */
 .modality-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 360px));
+  justify-content: center;
   gap: 16px;
   margin-bottom: 14px;
 }
@@ -315,11 +316,8 @@ onMounted(async () => {
 }
 
 @media (max-width: 900px) {
-  .modality-grid { grid-template-columns: minmax(0, 1fr); }
+  .modality-grid { grid-template-columns: minmax(0, 1fr); max-width: 420px; margin-left: auto; margin-right: auto; }
   .roadmap { grid-template-columns: 1fr; text-align: center; }
   .roadmap-btn { justify-self: center; }
-}
-@media (max-width: 600px) {
-  .modality-grid { grid-template-columns: minmax(0, 420px); justify-content: center; }
 }
 </style>
