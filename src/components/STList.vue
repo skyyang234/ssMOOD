@@ -12,12 +12,6 @@
                         <ssmoodStudy4 />
                     </div>
                     <h3>{{ $t('bst2-2') }}</h3>
-                    <!-- E 块：空间结构域概览表入口 -->
-                    <div class="domains-entry">
-                        <el-button size="default" @click="$router.push('/browse/SpatialDomains')">
-                            {{ $t('sd_title') }} →
-                        </el-button>
-                    </div>
                     <!-- 筛选逻辑 -->
                     <el-card class="filter-box" shadow="never">
                         <el-row :gutter="20" align="middle" class="filter-row">
@@ -179,11 +173,6 @@ const goToDatasetDetails = (datasetId) => {
     margin-right: 6px;
     vertical-align: middle;
     border: 1px solid rgba(0, 0, 0, 0.12);
-}
-
-/* E 块：空间结构域概览表入口 */
-.domains-entry {
-    margin-bottom: 16px;
 }
 
 .has-submenu {

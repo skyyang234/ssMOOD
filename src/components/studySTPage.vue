@@ -76,9 +76,6 @@
                       {{ $t(opt.key) }}
                     </el-radio-button>
                   </el-radio-group>
-                  <el-checkbox v-if="annotationMode === 'domain'" v-model="qcVisible" size="small" class="qc-toggle">
-                    {{ $t('std_show_qc') }}
-                  </el-checkbox>
                 </div>
                 <div class="gene-search-con">
                   <span class="label">{{ $t('std16') }}:</span>
@@ -698,7 +695,6 @@ const isSelectZoom = ref(false)
 // ---- Color by 注释轴（B-3 / C-3，整合视图）----
 const annotationMode = ref('celltype')
 const datasetSpecies = ref('')
-const qcVisible = ref(false)
 const isHuman = computed(() => datasetSpecies.value === 'human')
 const annotationOptions = computed(() => annotationOptionsFor(isHuman.value));
 
@@ -978,18 +974,19 @@ const loadCoordinate = async (annotation) => {
   const jsonString = new TextDecoder("utf-8").decode(decompressed);
   const data = JSON.parse(jsonString);
 
-  // 存储解压后的数据
-  coordinate_data.value = data.coordinate_data;
+  // 前端过滤 QC / NA 细胞：不展示、不计入图例和统计（数据库数据保留）
+  const filteredCoordinateData = {};
+  for (const [dsId, arr] of Object.entries(data.coordinate_data)) {
+    filteredCoordinateData[dsId] = arr.filter(d => !QC_LABELS.has(d.c));
+  }
+  coordinate_data.value = filteredCoordinateData;
 
-  const clusterLabels = data.cluster_labels;
+  const clusterLabels = [...new Set(data.cluster_labels.filter(l => !QC_LABELS.has(l)))];
 
   // 排序：论文固定顺序优先（domain/v9/class/layer），亚型走数字前缀
   const sortedLabels = sortAnnotationLabels(clusterLabels, annotation);
   global_clusterLabels.value = sortedLabels;
-  // domain 模式下 NA / QC 默认隐藏（可打开）
-  visibleLabels.value = (annotation === 'domain' && !qcVisible.value)
-    ? sortedLabels.filter(l => !QC_LABELS.has(l))
-    : [...sortedLabels];
+  visibleLabels.value = [...sortedLabels];
 
   // 构建颜色映射（论文配色；QC/NA 灰显）
   colors.value = buildAnnotationColors(sortedLabels, annotation, isHuman.value);
@@ -1118,23 +1115,11 @@ const loadCoordinate = async (annotation) => {
 
 // 切换注释轴：重新拉取坐标并按新标签重建；已搜索的基因表达图一并重建
 watch(annotationMode, (val) => {
-  qcVisible.value = false;
   visibleLabels.value = [];
   global_clusterLabels.value = [];
   loadCoordinate(val);
   if (isSearchgene.value) {
     nextTick(() => searchgene());
-  }
-});
-
-// domain 模式下 Show NA / QC 开关
-watch(qcVisible, (show) => {
-  if (annotationMode.value !== 'domain') return;
-  const qc = global_clusterLabels.value.filter(l => QC_LABELS.has(l));
-  if (show) {
-    visibleLabels.value = [...new Set([...visibleLabels.value, ...qc])];
-  } else {
-    visibleLabels.value = visibleLabels.value.filter(l => !QC_LABELS.has(l));
   }
 });
 
@@ -2426,9 +2411,6 @@ onUnmounted(() => {
 .annotation-bar .label {
   font-weight: 600;
   white-space: nowrap;
-}
-.qc-toggle {
-  margin-left: 6px;
 }
 
 /* ----------------------------------------------------------- */

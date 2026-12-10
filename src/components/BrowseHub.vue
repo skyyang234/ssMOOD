@@ -49,27 +49,6 @@
             <div class="mod-cta"><span>{{ $t('browse_hub_st_tech') }}</span><span>{{ $t('browse_hub_browse') }} →</span></div>
           </router-link>
 
-          <!-- 空间结构域概览（E 块：78 个 domain，对应论文 Figure 1C / Table S1） -->
-          <router-link to="/browse/SpatialDomains" class="modality domains">
-            <div class="mod-icon domains">
-              <svg viewBox="0 0 28 28" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6">
-                <path d="M3 6 h8 v8 h-8 z" fill="rgba(0,0,0,0.08)"/>
-                <path d="M11 6 h9 v5 h-9 z"/>
-                <path d="M20 6 h5 v10 h-5 z" fill="rgba(0,0,0,0.08)"/>
-                <path d="M3 14 h6 v6 h-6 z"/>
-                <path d="M9 11 h11 v11 h-11 z" fill="rgba(0,0,0,0.08)"/>
-                <path d="M3 20 h11 v5 h-11 z"/>
-              </svg>
-            </div>
-            <div class="mod-name">{{ $t('browse_hub_domains_title') }} <span class="mod-short">Domain</span></div>
-            <div class="mod-desc">{{ $t('browse_hub_domains_desc') }}</div>
-            <div class="mod-stats">
-              <div><div class="mod-stat-n">78</div><div class="mod-stat-l">{{ $t('browse_hub_domains_count') }}</div></div>
-              <div><div class="mod-stat-n">5</div><div class="mod-stat-l">{{ $t('browse_hub_domains_sections') }}</div></div>
-            </div>
-            <div class="mod-cta"><span>{{ $t('browse_hub_browse') }} →</span></div>
-          </router-link>
-
         </div>
 
         <!-- Roadmap -->
@@ -175,11 +154,6 @@ onMounted(async () => {
 }
 .modality.sc::before { background: linear-gradient(90deg, var(--ss-primary), #7a96c8); }
 .modality.st::before { background: linear-gradient(90deg, #3a8a72, #5eae93); }
-.modality.domains::before { background: linear-gradient(90deg, #8a5a2a, #b28448); }
-.modality.domains .mod-icon {
-  background: rgba(138, 90, 42, 0.1);
-  color: #8a5a2a;
-}
 .modality.atac::before { background: linear-gradient(90deg, #6652a8, #8a72c8); }
 
 /* Coming soon */

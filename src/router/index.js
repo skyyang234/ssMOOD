@@ -17,7 +17,6 @@ import studySingleCellPage from '../components/studySingleCellPage.vue';
 import STList from '../components/STList.vue';
 import STPage from '../components/STPage.vue';
 import studySTPage from '../components/studySTPage.vue';
-import SpatialDomainTable from '../components/SpatialDomainTable.vue';
 
 //import SearchPage from '../components/SearchPage.vue'; 
 import DownloadPage from '../components/DownloadPage.vue'; 
@@ -32,7 +31,6 @@ const routes = [
   { path: '/browse', name: 'BrowseHub', component: BrowseHub, meta: { requiresLoading: true } },
   { path: '/about', name: 'About', component: AboutPage, meta: { requiresLoading: true } },
   //{ path: '/analyze', name: 'Analyze', component: AnalyzePage, meta: { requiresLoading: true } },
-  { path: '/browse/SpatialDomains', name: 'SpatialDomains', component: SpatialDomainTable, meta: { requiresLoading: true } },
   { path: '/browse/SingleCell', name: 'SingleCellList', component: SingleCellList, meta: { requiresLoading: true } },
   { path: '/browse/SpatialTranscriptome', name: 'SpatialTranscriptomeList', component: STList, meta: { requiresLoading: true } },
   //{ path: '/search', name: 'Search', component: SearchPage, meta: { requiresLoading: true } },
